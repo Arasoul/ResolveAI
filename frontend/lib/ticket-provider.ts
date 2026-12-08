@@ -31,8 +31,8 @@ function unwrapResponse(value: unknown): Record<string, unknown> {
 }
 
 function getTicketUrl() {
-  const value = process.env.N8N_TICKET_INTAKE_URL ||
-    "https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket";
+  const value = process.env.N8N_TICKET_INTAKE_URL;
+  if (!value) throw new Error("N8N_TICKET_INTAKE_URL is not configured.");
   const url = new URL(value);
   if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
     throw new Error("N8N_TICKET_INTAKE_URL must use HTTPS.");

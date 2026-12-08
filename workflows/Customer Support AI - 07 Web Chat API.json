@@ -75,7 +75,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket",
+        "url": "https://your-n8n-instance.example/webhook/customer-support-ticket",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -209,10 +209,10 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,

@@ -7,7 +7,3 @@
 - [PRODUCT.md](PRODUCT.md) — product goals and requirements.
 - [DESIGN.md](DESIGN.md) — existing interface design notes.
 - [WORKFLOWS.md](WORKFLOWS.md) — import, credential, and sanitization notes.
-- [project-brief.jpeg](project-brief.jpeg) — supplied project brief image.
-
-The project brief image is a requirements reference, not a workflow execution result or an
-independently verified evaluation report.

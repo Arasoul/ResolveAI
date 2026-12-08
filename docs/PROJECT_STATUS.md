@@ -16,8 +16,8 @@ not replace the workflows or Slack approval process.
 - Chat status is stored against each message's ticket ID. Human-review notifications render beneath
   their own customer message and are removed when that ticket has a reply. Chat text remains plain
   React text with preserved line breaks; raw HTML is not injected.
-- A server-side Core Intake adapter targets the supplied production workflow endpoint by default.
-  `N8N_TICKET_INTAKE_URL` is an optional override; live submissions require `N8N_CORE_API_KEY`.
+- A server-side Core Intake adapter requires explicit `N8N_TICKET_INTAKE_URL` and
+  `N8N_CORE_API_KEY` values in live mode; no production webhook host is hardcoded in source.
 - A live password-reset test returned an automatic response, confirmed again by polling.
 - A live refund/escalation test timed out at the server adapter (local HTTP 502; no n8n HTTP status
   or ticket ID was received). Its delivery outcome is unknown; do not retry until checked in n8n.
@@ -99,8 +99,7 @@ n8n-facing (server only):
 - `POST {N8N_BASE_URL}/webhook/support-chat-submit`
 - `POST {N8N_BASE_URL}/webhook/support-chat-poll`
 - Header: `X-Support-API-Key: {N8N_CHAT_API_KEY}`
-- `POST {N8N_TICKET_INTAKE_URL}` (defaults to
-  `https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket`)
+- `POST {N8N_TICKET_INTAKE_URL}` (explicitly configured in the server environment)
 - Header: `X-Core-API-Key: {N8N_CORE_API_KEY}`
 
 Submit request:
@@ -145,10 +144,10 @@ exact provenance after reload is required.
 Configured in ignored local `frontend/.env.local` (template `.env.example`):
 
 - `DATA_MODE=mock|live`; defaults to mock when unset.
-- `N8N_BASE_URL=https://boney-mystified-unworthy.ngrok-free.dev` (template default).
+- `N8N_BASE_URL=https://your-n8n-instance.example` (reserved placeholder; set the authorized host locally).
 - `N8N_CHAT_API_KEY=` (required for live chat; no value is committed).
 - `N8N_CORE_API_KEY=` (required for live ticket intake; separate from the Chat key).
-- `N8N_TICKET_INTAKE_URL=https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket` (optional override; defaults to this URL).
+- `N8N_TICKET_INTAKE_URL=https://your-n8n-instance.example/webhook/customer-support-ticket` (reserved placeholder; required for live ticket intake).
 - `ADMIN_PASSWORD=` (optional; protects `/admin` through Basic Auth when set).
 
 Do not use `NEXT_PUBLIC_` for any secret. Restart Next.js after changing environment values.

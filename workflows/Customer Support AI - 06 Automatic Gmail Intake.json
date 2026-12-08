@@ -71,7 +71,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket",
+        "url": "=https://your-n8n-instance.example/webhook/customer-support-ticket",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

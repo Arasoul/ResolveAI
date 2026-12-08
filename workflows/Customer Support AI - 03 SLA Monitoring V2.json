@@ -5,10 +5,10 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
@@ -120,10 +120,10 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
@@ -520,10 +520,10 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
@@ -690,10 +690,10 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
@@ -1090,10 +1090,10 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
           "mode": "list",
           "cachedResultName": "Customer Support AI",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_GOOGLE_SHEET_ID/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,

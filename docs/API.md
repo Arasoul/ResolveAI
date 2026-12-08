@@ -56,7 +56,7 @@ responses are accepted.
 Base URL:
 
 ```text
-https://boney-mystified-unworthy.ngrok-free.dev
+https://your-n8n-instance.example
 ```
 
 Required header, added only by the server:
@@ -117,11 +117,11 @@ reply” rather than inventing its source.
 Set `DATA_MODE=mock|live`, `N8N_BASE_URL`, `N8N_CHAT_API_KEY`, `N8N_CORE_API_KEY`, and
 `N8N_TICKET_INTAKE_URL` in server environment or ignored `frontend/.env.local`. Chat and Core credentials
 are separate and remain server-side. Live chat requires the base URL and Chat API key. Live ticket
-intake requires `N8N_CORE_API_KEY`; `N8N_TICKET_INTAKE_URL` is optional and defaults to the published
-customer-support-ticket webhook above. URLs must use HTTPS outside localhost. If the Core key is
-missing, the ticket API reports `N8N_CORE_API_KEY is not configured.`
-Chat requests time out after 15 seconds; ticket requests time out after 20 seconds. Live HTTP
-failures return errors; they never fall back to mock.
+intake requires `N8N_CORE_API_KEY` and an explicit `N8N_TICKET_INTAKE_URL`. The example template uses
+a reserved placeholder host; configure the authorized endpoint in the ignored local environment file.
+URLs must use HTTPS outside localhost. If either live ticket variable is missing, the server names
+the missing variable in its configuration error. Chat requests time out after 15 seconds; ticket
+requests time out after 20 seconds. Live HTTP failures return errors; they never fall back to mock.
 For non-success upstream responses, the server surfaces only the endpoint path and HTTP status;
 it does not forward the upstream body, which may contain customer data.
 

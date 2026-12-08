@@ -121,7 +121,7 @@ file only:
 | `N8N_BASE_URL` | HTTPS base URL for chat webhooks. |
 | `N8N_CHAT_API_KEY` | Server-only credential for chat submit and polling. |
 | `N8N_CORE_API_KEY` | Separate server-only credential for ticket intake. |
-| `N8N_TICKET_INTAKE_URL` | Optional ticket webhook override; defaults to the published customer-support-ticket endpoint. |
+| `N8N_TICKET_INTAKE_URL` | Required HTTPS webhook URL for live ticket intake; the example file uses a reserved placeholder host. |
 | `ADMIN_PASSWORD` | Optional local/admin Basic Auth password. |
 
 Never put credentials in a `NEXT_PUBLIC_` variable, source file, screenshot, or commit. Restart the
