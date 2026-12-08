@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1320" viewBox="0 0 1680 1320" role="img" aria-labelledby="title description">
+  <title id="title">ResolveAI system architecture</title>
+  <desc id="description">Customer chat and ticket form use the Next.js server; chat and email enter separate n8n workflows before reaching the core AI intake workflow. The core workflow classifies, applies two safety gates, retrieves knowledge, and routes automatic responses or human review. Google Sheets, Slack, Gmail, and independent monitoring and evaluation workflows are shown. Solid paths are historically verified; dashed paths have not been recently verified end to end.</desc>
+  <defs>
+    <linearGradient id="header" x1="0" x2="1">
+      <stop offset="0" stop-color="#0b1535"/>
+      <stop offset="1" stop-color="#25206b"/>
+    </linearGradient>
+    <linearGradient id="chat" x1="0" x2="1">
+      <stop offset="0" stop-color="#dff8ff"/>
+      <stop offset="1" stop-color="#e6e9ff"/>
+    </linearGradient>
+    <linearGradient id="auto" x1="0" x2="1">
+      <stop offset="0" stop-color="#d8fbef"/>
+      <stop offset="1" stop-color="#eefcf7"/>
+    </linearGradient>
+    <linearGradient id="human" x1="0" x2="1">
+      <stop offset="0" stop-color="#fff1df"/>
+      <stop offset="1" stop-color="#fff8ef"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#5865c9"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#079879"/>
+    </marker>
+    <marker id="arrowAmber" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#e38b24"/>
+    </marker>
+    <style>
+      text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#142044}
+      .eyebrow{font-size:13px;font-weight:700;letter-spacing:1.5px;fill:#737da1}
+      .section{font-size:17px;font-weight:750;fill:#151f48}
+      .title{font-size:30px;font-weight:750;fill:#fff}
+      .subtitle{font-size:14px;fill:#d7defe}
+      .node-title{font-size:15px;font-weight:700}
+      .body{font-size:12px;fill:#56617f}
+      .tiny{font-size:10px;fill:#687493}
+      .workflow{font-size:12px;font-weight:750;fill:#4538a4}
+      .card{fill:#fff;stroke:#dbe2f2;stroke-width:1.5}
+      .export{fill:#fff;stroke:#7d83c9;stroke-width:1.6;stroke-dasharray:7 5}
+      .solid{fill:none;stroke:#079879;stroke-width:3;marker-end:url(#arrowGreen)}
+      .dashed{fill:none;stroke:#7580b6;stroke-width:2.5;stroke-dasharray:8 7;marker-end:url(#arrow)}
+      .amber{fill:none;stroke:#e38b24;stroke-width:2.5;stroke-dasharray:8 6;marker-end:url(#arrowAmber)}
+    </style>
+  </defs>
+
+  <rect width="1680" height="1320" fill="#f3f6fd"/>
+  <rect width="1680" height="132" fill="url(#header)"/>
+  <text x="54" y="58" class="title">ResolveAI · System architecture</text>
+  <text x="56" y="91" class="subtitle">Multi-channel intake · grounded responses · explicit human oversight</text>
+  <g transform="translate(1040 36)">
+    <path d="M0 10h42" stroke="#079879" stroke-width="3"/>
+    <circle cx="20" cy="10" r="4" fill="#079879"/>
+    <text x="54" y="14" class="subtitle">Previously verified path</text>
+    <path d="M270 10h42" stroke="#9ba5cc" stroke-width="2.5" stroke-dasharray="7 6"/>
+    <text x="324" y="14" class="subtitle">Exported; not recently verified</text>
+  </g>
+
+  <rect x="36" y="154" width="1608" height="610" rx="22" fill="#fff" stroke="#dce3f3" stroke-width="1.5"/>
+  <text x="62" y="190" class="eyebrow">CUSTOMER INTAKE AND RESPONSE PATHS</text>
+
+  <!-- Customer channels -->
+  <text x="64" y="230" class="section">Channels</text>
+  <rect x="62" y="250" width="226" height="120" rx="15" fill="url(#chat)" stroke="#94a7f2" stroke-width="1.5"/>
+  <circle cx="91" cy="282" r="14" fill="#fff" stroke="#5361d9" stroke-width="2"/>
+  <path d="M83 281h16M83 286h10" stroke="#5361d9" stroke-width="2" stroke-linecap="round"/>
+  <text x="116" y="281" class="node-title">Web chat</text>
+  <text x="82" y="316" class="body">Customer browser</text>
+  <text x="82" y="338" class="tiny">Chat submit and session polling</text>
+
+  <rect x="62" y="390" width="226" height="105" rx="15" class="export"/>
+  <rect x="80" y="414" width="26" height="20" rx="3" fill="#e8efff" stroke="#6470ce"/>
+  <path d="M81 416l12 9 12-9" fill="none" stroke="#6470ce" stroke-width="1.5"/>
+  <text x="119" y="422" class="node-title">Gmail intake</text>
+  <text x="82" y="459" class="body">WF06 trigger and normalization</text>
+  <text x="82" y="479" class="tiny">Workflow export; live path unverified</text>
+
+  <rect x="62" y="515" width="226" height="105" rx="15" fill="#fff" stroke="#e1a650" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <path d="M84 540h20v26H84zM88 547h12M88 553h12M88 559h8" fill="none" stroke="#c07d1e" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="119" y="550" class="node-title">Web form</text>
+  <text x="82" y="584" class="body">Ticket intake from the frontend</text>
+  <text x="82" y="604" class="tiny">Live form submission not verified</text>
+
+  <!-- Frontend -->
+  <rect x="330" y="250" width="256" height="228" rx="18" fill="#f8f9ff" stroke="#b8c2ed" stroke-width="1.5"/>
+  <text x="354" y="282" class="workflow">NEXT.JS · FRONTEND</text>
+  <text x="354" y="315" class="node-title">Customer experience</text>
+  <text x="354" y="340" class="body">Chat UI · ticket form · help pages</text>
+  <line x1="354" y1="358" x2="560" y2="358" stroke="#e0e5f3"/>
+  <text x="354" y="383" class="node-title">Server API adapters</text>
+  <text x="354" y="407" class="body">/api/chat/* · /api/tickets</text>
+  <text x="354" y="432" class="body">HttpOnly session · request validation</text>
+  <text x="354" y="457" class="tiny">Chat and Core keys remain server-side</text>
+
+  <!-- Channel adapters -->
+  <rect x="630" y="250" width="220" height="114" rx="16" class="export"/>
+  <text x="652" y="280" class="workflow">WF07 · WEB CHAT API</text>
+  <text x="652" y="308" class="node-title">Submit and poll</text>
+  <text x="652" y="333" class="body">Validates session and message</text>
+  <text x="652" y="350" class="tiny">Chat API credential on server side</text>
+
+  <rect x="630" y="410" width="220" height="112" rx="16" class="export"/>
+  <text x="652" y="440" class="workflow">WF06 · GMAIL INTAKE</text>
+  <text x="652" y="468" class="node-title">Normalize email</text>
+  <text x="652" y="493" class="body">Calls the core intake webhook</text>
+  <text x="652" y="510" class="tiny">Separate trigger workflow</text>
+
+  <rect x="630" y="558" width="220" height="74" rx="14" fill="#fffaf2" stroke="#e1a650" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="650" y="585" class="workflow">WEB-FORM ADAPTER</text>
+  <text x="650" y="610" class="body">Server-built ticket payload</text>
+
+  <!-- Core workflow -->
+  <rect x="900" y="214" width="350" height="486" rx="20" fill="#f9f8ff" stroke="#6e66d8" stroke-width="2"/>
+  <rect x="900" y="214" width="350" height="57" rx="19" fill="#28247d"/>
+  <path d="M900 253h350v18H900z" fill="#28247d"/>
+  <text x="926" y="249" font-size="16" font-weight="750" fill="#fff">WF01 · CORE AI PROCESSING</text>
+
+  <rect x="926" y="292" width="298" height="52" rx="11" fill="#fff" stroke="#d9def0"/>
+  <circle cx="948" cy="318" r="12" fill="#e4e8ff"/><text x="944" y="323" font-size="12" font-weight="700" fill="#4538a4">1</text>
+  <text x="970" y="314" class="node-title">Normalize · mask PII · classify</text>
+  <text x="970" y="333" class="tiny">Groq classification</text>
+
+  <rect x="926" y="357" width="298" height="53" rx="11" fill="#fff4e8" stroke="#e7b66b"/>
+  <circle cx="948" cy="383" r="12" fill="#ffe2b7"/><text x="944" y="388" font-size="12" font-weight="700" fill="#a45b0e">2</text>
+  <text x="970" y="379" class="node-title">Safety gate 1 · route eligibility</text>
+  <text x="970" y="398" class="tiny">Sensitive or uncertain cases escalate</text>
+
+  <rect x="926" y="423" width="298" height="65" rx="11" fill="#eaf7ff" stroke="#80bfe0"/>
+  <circle cx="948" cy="455" r="12" fill="#d0f0ff"/><text x="944" y="460" font-size="12" font-weight="700" fill="#116b8f">3</text>
+  <text x="970" y="448" class="node-title">RAG · retrieve support knowledge</text>
+  <text x="970" y="470" class="tiny">Sheets knowledge base · Gemini embeddings</text>
+
+  <rect x="926" y="501" width="298" height="53" rx="11" fill="#fff" stroke="#d9def0"/>
+  <circle cx="948" cy="527" r="12" fill="#e4e8ff"/><text x="944" y="532" font-size="12" font-weight="700" fill="#4538a4">4</text>
+  <text x="970" y="523" class="node-title">Generate grounded draft · Groq</text>
+  <text x="970" y="542" class="tiny">Reply generation uses retrieved context</text>
+
+  <rect x="926" y="567" width="298" height="53" rx="11" fill="#fff4e8" stroke="#e7b66b"/>
+  <circle cx="948" cy="593" r="12" fill="#ffe2b7"/><text x="944" y="598" font-size="12" font-weight="700" fill="#a45b0e">5</text>
+  <text x="970" y="589" class="node-title">Safety gate 2 · validate response</text>
+  <text x="970" y="608" class="tiny">Approved draft or human review route</text>
+
+  <text x="926" y="655" class="tiny">WF01 is the shared intake processor—not a sequence of WF01–WF08.</text>
+
+  <!-- Outcomes -->
+  <rect x="1300" y="252" width="292" height="172" rx="18" fill="url(#auto)" stroke="#55bea0" stroke-width="1.5"/>
+  <text x="1324" y="284" class="workflow" fill="#08765f">AUTOMATIC RESPONSE</text>
+  <text x="1324" y="316" class="node-title">Eligible grounded reply</text>
+  <text x="1324" y="343" class="body">Gmail delivery or chat poll result</text>
+  <text x="1324" y="369" class="body">Ticket and outcome recorded in Sheets</text>
+  <text x="1324" y="400" class="tiny">Chat auto-reply path historically verified</text>
+
+  <rect x="1300" y="458" width="292" height="202" rx="18" fill="url(#human)" stroke="#e5ae62" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="1324" y="490" class="workflow" fill="#a45b0e">HUMAN REVIEW · WF05</text>
+  <text x="1324" y="522" class="node-title">Slack approval workflow</text>
+  <text x="1324" y="549" class="body">Reviewer approves, edits, or rejects</text>
+  <text x="1324" y="575" class="body">Updates ticket and audit records</text>
+  <text x="1324" y="601" class="body">Approved reply sent via Gmail</text>
+  <text x="1324" y="636" class="tiny">Export available; Slack path not verified recently</text>
+
+  <!-- Main path connectors -->
+  <path d="M288 310H330" class="solid"/>
+  <path d="M586 310H630" class="solid"/>
+  <path d="M850 307H876V318H900" class="solid"/>
+  <path d="M586 416H604V595H630" class="dashed"/>
+  <path d="M850 595H875V383H900" class="dashed"/>
+  <path d="M288 443H605V466H630" class="dashed"/>
+  <path d="M850 466H900" class="dashed"/>
+  <path d="M1250 335H1300" class="solid"/>
+  <path d="M1250 590H1276V558H1300" class="amber"/>
+  <text x="1260" y="324" class="tiny">eligible</text>
+  <text x="1261" y="579" class="tiny">escalate</text>
+
+  <!-- Shared data and integration layer -->
+  <rect x="36" y="790" width="1608" height="184" rx="22" fill="#fff" stroke="#dce3f3" stroke-width="1.5"/>
+  <text x="62" y="827" class="eyebrow">SHARED SERVICES AND RECORDS</text>
+
+  <rect x="78" y="848" width="340" height="94" rx="15" fill="#eefaf5" stroke="#8fd0b8" stroke-width="1.5"/>
+  <path d="M105 874h24v30h-24zM110 881h14M110 887h14M110 893h14" fill="none" stroke="#13866b" stroke-width="1.8"/>
+  <text x="148" y="881" class="node-title">Google Sheets</text>
+  <text x="148" y="906" class="body">Ticket status · audit · knowledge source</text>
+  <text x="148" y="926" class="tiny">Historical ticket records confirmed</text>
+
+  <rect x="458" y="848" width="326" height="94" rx="15" fill="#f2f0ff" stroke="#b8adef" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <path d="M485 872h27v6l-13.5 8-13.5-8zM485 884l13.5 8 13.5-8M485 894l13.5 8 13.5-8" fill="none" stroke="#6255c2" stroke-width="1.8"/>
+  <text x="528" y="881" class="node-title">Knowledge retrieval</text>
+  <text x="528" y="906" class="body">Sheets KB · Gemini embeddings · in-memory vector store</text>
+  <text x="528" y="926" class="tiny">Built into the WF01 export</text>
+
+  <rect x="824" y="848" width="326" height="94" rx="15" fill="#fff8ed" stroke="#e5bf88" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <circle cx="856" cy="885" r="15" fill="#fff" stroke="#d69a44" stroke-width="1.8"/>
+  <path d="M848 886h16M856 878v16" stroke="#d69a44" stroke-width="1.8"/>
+  <text x="886" y="881" class="node-title">Slack</text>
+  <text x="886" y="906" class="body">Human review · workflow alerts · reports</text>
+  <text x="886" y="926" class="tiny">Exported integration; live paths unverified</text>
+
+  <rect x="1190" y="848" width="400" height="94" rx="15" fill="#f4f7ff" stroke="#c6d0e7" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <path d="M1220 875h29v21h-29zM1221 876l14 11 14-11" fill="none" stroke="#5d70b3" stroke-width="1.8"/>
+  <text x="1265" y="881" class="node-title">Gmail</text>
+  <text x="1265" y="906" class="body">Intake trigger · automatic and approved replies</text>
+  <text x="1265" y="926" class="tiny">Workflow exports; delivery paths not verified recently</text>
+
+  <path d="M1045 700V758H248V848" class="solid"/>
+  <path d="M1072 700V772H621V848" class="dashed"/>
+  <path d="M1434 660V742H987V848" class="dashed"/>
+  <path d="M1454 424V760H1390V848" class="dashed"/>
+
+  <!-- Independent workflows -->
+  <rect x="36" y="1000" width="1608" height="270" rx="22" fill="#fff" stroke="#dce3f3" stroke-width="1.5"/>
+  <text x="62" y="1037" class="eyebrow">INDEPENDENT SUPPORTING WORKFLOWS · NOT A LINEAR PIPELINE</text>
+
+  <rect x="64" y="1062" width="358" height="152" rx="16" class="export"/>
+  <text x="88" y="1094" class="workflow">WF02 · ERROR MONITORING</text>
+  <text x="88" y="1125" class="node-title">Error event trigger</text>
+  <text x="88" y="1152" class="body">Log to Sheets · alert via Slack</text>
+  <text x="88" y="1185" class="tiny">Independent operational alert path</text>
+
+  <rect x="454" y="1062" width="358" height="152" rx="16" class="export"/>
+  <text x="478" y="1094" class="workflow">WF03 · SLA MONITORING</text>
+  <text x="478" y="1125" class="node-title">Scheduled deadline checks</text>
+  <text x="478" y="1152" class="body">Read/update Sheets · notify Slack</text>
+  <text x="478" y="1185" class="tiny">Warnings and breach handling</text>
+
+  <rect x="844" y="1062" width="358" height="152" rx="16" class="export"/>
+  <text x="868" y="1094" class="workflow">WF04 · DAILY REPORTS</text>
+  <text x="868" y="1125" class="node-title">Scheduled support summary</text>
+  <text x="868" y="1152" class="body">Ticket and audit data → Slack report</text>
+  <text x="868" y="1185" class="tiny">Independent scheduled workflow</text>
+
+  <rect x="1234" y="1062" width="358" height="152" rx="16" class="export"/>
+  <text x="1258" y="1094" class="workflow">WF08 · CLASSIFICATION EVALUATION</text>
+  <text x="1258" y="1125" class="node-title">Manual 40-case evaluation</text>
+  <text x="1258" y="1152" class="body">Classify · compare · save results</text>
+  <text x="1258" y="1185" class="tiny">Separate evaluation from live intake</text>
+
+  <text x="64" y="1245" class="tiny">Status reflects available project evidence: chat automatic reply and ticket records in Sheets were previously observed. Other dashed integrations are workflow-export relationships, not confirmation of current deployment or successful live operation.</text>
+</svg>
