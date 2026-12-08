@@ -1,0 +1,236 @@
+{
+  "name": "Customer Support AI - 02 Error Monitoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        128,
+        0
+      ],
+      "id": "14546e76-7fca-4985-81d0-fbff902ebcc9",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\n\nconst execution = e.execution || {};\nconst workflow = e.workflow || {};\nconst error = execution.error || e.error || {};\n\nreturn [{\n  json: {\n    timestamp: new Date().toISOString(),\n\n    workflow_name: workflow.name || \"Unknown\",\n    workflow_id: workflow.id || \"\",\n\n    execution_id: execution.id || \"\",\n\n    failed_node:\n      execution.lastNodeExecuted ||\n      error.node?.name ||\n      \"Unknown\",\n\n    error_message:\n      error.message ||\n      e.message ||\n      \"Unknown error\",\n\n    execution_url: execution.url || \"\",\n\n    status: \"FAILED\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        0
+      ],
+      "id": "a9a5f55d-7b9a-4da3-99c1-d6c11dcf05ee",
+      "name": "Format Error Details"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1851559710,
+          "mode": "list",
+          "cachedResultName": "Error_Logs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=1851559710"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "=\t{{ $json.timestamp }}",
+            "workflow_name": "=\t{{ $json.workflow_name }}",
+            "workflow_id": "=\t{{ $json.workflow_id }}",
+            "execution_id": "=\t{{ $json.execution_id }}",
+            "failed_node": "=\t{{ $json.failed_node }}",
+            "error_message": "=\t{{ $json.error_message }}",
+            "execution_url": "=\t{{ $json.execution_url }}",
+            "status": "=\t{{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "workflow_id",
+              "displayName": "workflow_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "failed_node",
+              "displayName": "failed_node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        528,
+        0
+      ],
+      "id": "2a5cb4bd-04d4-42ee-816d-87bddeb398db",
+      "name": "Google Sheets - Log Error",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#support-review",
+          "mode": "name"
+        },
+        "text": "= 🚨 CUSTOMER SUPPORT WORKFLOW ERROR  Workflow: {{ $('Format Error Details').first().json.workflow_name }}  Failed Node: {{ $('Format Error Details').first().json.failed_node }}  Execution ID: {{ $('Format Error Details').first().json.execution_id }}  Error: {{ $('Format Error Details').first().json.error_message }}  Timestamp: {{ $('Format Error Details').first().json.timestamp }}  Status: FAILED  Please investigate this execution in n8n.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        752,
+        0
+      ],
+      "id": "47505392-b391-4496-ba02-551cd3bba00c",
+      "name": "Slack - Workflow Error Alert",
+      "webhookId": "a487f55b-35e9-4cf8-b2ab-492604e5ecd7",
+      "credentials": {
+        "slackApi": {
+          "id": "huSjU4ZpXNoCuQs5",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Details": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Log Error": {
+      "main": [
+        [
+          {
+            "node": "Slack - Workflow Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0a30dbe8-ce53-45de-9581-42f076632e2f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "287b51101bd45bfc893744611344cdc9fd6a4fd54a46780d211935bcba97970c"
+  },
+  "nodeGroups": [],
+  "id": "DJ4VT50DHfIJSeQu",
+  "tags": []
+}

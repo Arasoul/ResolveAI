@@ -1,0 +1,192 @@
+{
+  "name": "Customer Support AI - 04 Daily Reports V2",
+  "nodes": [
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        -480
+      ],
+      "id": "ffb457de-1a04-4364-a346-1208c258c7bd",
+      "name": "Read Tickets",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit_Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        240,
+        -480
+      ],
+      "id": "c9756d09-7944-41c5-afd0-e2c7031a9f33",
+      "name": "Read Audit Log",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#support-review",
+          "mode": "name"
+        },
+        "text": "={{ $json.report }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        720,
+        -480
+      ],
+      "id": "1f99e5f5-1452-4aa1-af50-ab41061385b0",
+      "name": "Post Daily Report",
+      "webhookId": "6fe8a615-c2da-4228-a07b-d37cd9923193",
+      "credentials": {
+        "slackApi": {
+          "id": "huSjU4ZpXNoCuQs5",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 23
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -240,
+        -480
+      ],
+      "id": "9a195ea4-1d37-42dd-9985-ae6b2d8f1e9c",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const clean=v=>String(v??'').trim().replace(/^['\"]+|['\"]+$/g,'').trim();\nconst stamp=v=>{const s=clean(v);return /^\\d{4}-\\d{2}-\\d{2}[T ]/.test(s)&&Number.isFinite(Date.parse(s))?Date.parse(s):null};\nconst low=v=>clean(v).toLowerCase();\nconst terminal=r=>['responded','replied','resolved','closed','cancelled'].includes(low(r.status))||stamp(r.responded_at)!==null;\nconst now=Date.now(),day=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));const today=day(now),rows=$('Read Tickets').all().map(x=>x.json).filter(x=>clean(x.ticket_id)),audit=$input.all().map(x=>x.json);const created=rows.filter(x=>stamp(x.created_at)!==null&&day(stamp(x.created_at))===today),sent=rows.filter(x=>stamp(x.responded_at)!==null&&day(stamp(x.responded_at))===today),open=rows.filter(x=>!terminal(x)),auto=sent.filter(x=>low(x.response_type)==='auto_reply').length,human=sent.filter(x=>['human_approved','human_edited','human_review'].includes(low(x.response_type))).length;const eligible=sent.filter(x=>stamp(x.sla_deadline)!==null),met=eligible.filter(x=>stamp(x.responded_at)<=stamp(x.sla_deadline)).length, durations=sent.filter(x=>stamp(x.created_at)!==null&&stamp(x.responded_at)>=stamp(x.created_at)).map(x=>(stamp(x.responded_at)-stamp(x.created_at))/60000);const ids=new Set(rows.map(x=>clean(x.ticket_id)));const todayAudit=audit.filter(x=>stamp(x.timestamp)!==null&&day(stamp(x.timestamp))===today);const count=(xs,f)=>xs.filter(f).length;const pct=(n,d)=>d?Math.round(n/d*100)+'%':'N/A';return [{json:{report:`Daily support report | ${today} (through 18:00 Cairo)\\nNew tickets: ${created.length} | Replies today: ${sent.length}\\nAuto: ${auto} | Human: ${human} | Auto rate: ${pct(auto,sent.length)}\\nOpen backlog: ${open.length} | Awaiting review: ${count(open,x=>low(x.status)==='human_review')}\\nOverdue open: ${count(open,x=>stamp(x.sla_deadline)!==null&&stamp(x.sla_deadline)<=now)} | At risk: ${count(open,x=>stamp(x.sla_deadline)>now&&stamp(x.sla_deadline)<=now+1800000)}\\nSLA met (replies with valid deadline): ${met}/${eligible.length} (${pct(met,eligible.length)})\\nMean first response: ${durations.length?Math.round(durations.reduce((a,b)=>a+b,0)/durations.length)+' min':'N/A'}\\nNew by channel: email ${count(created,x=>low(x.channel)==='email')}, web/chat ${count(created,x=>['web','chat','webchat'].includes(low(x.channel)))}\\nProcessing approvals: ${count(open,x=>low(x.approval_status)==='processing')} | Rejected drafts today: ${count(todayAudit,x=>clean(x.action)==='HUMAN_REJECTED')}\\nUnmatched audit records (all time): ${count(audit,x=>clean(x.ticket_id)&&!ids.has(clean(x.ticket_id)))} | Open without valid SLA: ${count(open,x=>stamp(x.sla_deadline)===null)}`}}];"
+      },
+      "name": "Calculate Daily Statistics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "7e5b8207-eaec-4e48-a1b3-c03058794918",
+      "position": [
+        480,
+        -480
+      ]
+    }
+  ],
+  "connections": {
+    "Read Tickets": {
+      "main": [
+        [
+          {
+            "node": "Read Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Calculate Daily Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Daily Statistics": {
+      "main": [
+        [
+          {
+            "node": "Post Daily Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "d2955604-e305-43fa-99bf-02cec04a3efb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "287b51101bd45bfc893744611344cdc9fd6a4fd54a46780d211935bcba97970c"
+  },
+  "nodeGroups": [],
+  "id": "rLfhzYIWuLly3are",
+  "tags": []
+}

@@ -1,0 +1,1990 @@
+{
+  "name": "Customer Support AI - 05 Human Approval",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-approval",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "58ed4423-22e3-4021-bad2-3b37da3e64e2",
+      "name": "Slack Interaction Webhook",
+      "webhookId": "e3f684ee-d963-42a9-98cd-423eb938166f"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst crypto = require('crypto');\nconst item = $input.first();\nconst headers = item.json.headers || {};\n\nconst deny = (reason) => [{\n  json: {\n    authorized: false,\n    reason\n  }\n}];\n\nconst timestamp = String(\n  headers['x-slack-request-timestamp'] || ''\n);\n\nconst signature = String(\n  headers['x-slack-signature'] || ''\n);\n\nif (!/^\\d+$/.test(timestamp) ||\n    !/^v0=[a-f0-9]{64}$/.test(signature)) {\n  return deny('Invalid signature headers');\n}\n\nif (Math.abs(Date.now() / 1000 -\n    Number(timestamp)) > 300) {\n  return deny('Expired request');\n}\n\nlet rawBody;\n\nif (item.binary?.data) {\n  const buffer =\n    await this.helpers.getBinaryDataBuffer(0, 'data');\n  rawBody = buffer.toString('utf8');\n} else if (typeof item.json.body === 'string') {\n  rawBody = item.json.body;\n} else {\n  return deny('Raw request body unavailable');\n}\n\nconst expected = 'v0=' + crypto\n  .createHmac('sha256', $env.SLACK_SIGNING_SECRET)\n  .update(`v0:${timestamp}:${rawBody}`)\n  .digest('hex');\n\nif (!crypto.timingSafeEqual(\n  Buffer.from(expected),\n  Buffer.from(signature)\n)) {\n  return deny('Invalid Slack signature');\n}\n\nlet payload;\n\ntry {\n  const payloadField = rawBody\n    .split('&')\n    .find(part => part.startsWith('payload='));\n\n  if (!payloadField) {\n    return deny('Payload field not found');\n  }\n\n  const decoded = decodeURIComponent(\n    payloadField.slice(8).replace(/\\+/g, ' ')\n  );\n\n  payload = JSON.parse(decoded);\n\n} catch (error) {\n  return deny('Payload parsing failed: ' + error.message);\n}\n\nif (!payload) {\n  return deny('Missing Slack payload');\n}\n\nconst allowed = $env.SLACK_ALLOWED_REVIEWERS\n  .split(',')\n  .map(x => x.trim());\n\nif (!allowed.includes(payload.user?.id)) {\n  return deny('Unauthorized reviewer');\n}\n\nif (payload.team?.id !== \"T0CKUM6RGSE\") {\n  return deny('Unauthorized workspace');\n}\n\nreturn [{\n  json: {\n    authorized: true,\n    payload\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "bc7a43d1-0f7d-41f9-b794-da98ddd753f4",
+      "name": "Verify Slack Signature"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "95824009-cd19-4699-89ca-2e99ba20405e",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "b3327724-743d-42a9-a985-93c8f8b87227",
+      "name": "IF - Authorized Interaction?"
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "7b99491b-65ad-4e57-b23b-566bc7ed5a67",
+      "name": "Return Authorized"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"error\": \"Unauthorized\"\n}",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "807af869-682c-482e-b65f-f455580fc4ad",
+      "name": "Return Unauthorized"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst p = $('Verify Slack Signature').first().json.payload;\nconst action = p.actions?.[0];\n\nlet actionType = action?.action_id;\nlet ticketId = action?.value;\nlet editedReply = \"\";\n\nconst blocks = p.message?.blocks || [];\n\nfunction getBlock(id) {\n  return blocks.find(\n    b => b.block_id === id\n  )?.text?.text || \"\";\n}\n\nconst subject = getBlock(\"ticket_subject\")\n  .replace(/^Subject:\\n/, \"\");\n\nconst customerMessage = getBlock(\"customer_message\")\n  .replace(/^Customer message:\\n/, \"\");\n\nlet draftReply = getBlock(\"ai_draft\")\n  .replace(/^AI draft:\\n/, \"\");\n\nif (\n  draftReply.includes(\"No draft available\") ||\n  draftReply.includes(\"NEEDS_HUMAN_REVIEW\")\n) {\n  draftReply = \"\";\n}\n\nif (p.type === \"view_submission\") {\n  if (p.view?.callback_id !== \"support_edit_reply\") {\n    throw new Error(\"Unknown modal\");\n  }\n\n  actionType = \"submit_edited_reply\";\n  ticketId = p.view.private_metadata;\n\n  editedReply = (\n    p.view.state.values.reply_block\n      .reply_input.value || \"\"\n  ).trim();\n}\n\nreturn [{\n  json: {\n    action: actionType,\n    ticket_id: ticketId,\n    reviewer_id: p.user.id,\n    reviewer_name:\n      p.user.username || p.user.name || p.user.id,\n    trigger_id: p.trigger_id || \"\",\n    channel_id: p.channel?.id || \"\",\n    slack_message_ts:\n      p.message?.ts || p.container?.message_ts || \"\",\n    edited_reply: editedReply,\n    subject: subject,\n    customer_message: customerMessage,\n    draft_reply: draftReply\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "ef1b53ad-42a7-41d6-997e-8d5e7ec24822",
+      "name": "Parse Slack Interaction"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "approve_ticket",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "42fce561-3458-4c3f-950a-31f7ca3fc3c8"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "8c6824f9-b93f-48b2-9ced-951d0621a224",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "edit_ticket",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Edit"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9d7a92f6-fad3-4602-a7da-8e7f7e67c958",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "reject_ticket",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reject"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "9bfa55ce-84e8-436f-aa03-955cba62d2d5",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "submit_edited_reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Submit Edit"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        -96
+      ],
+      "id": "140f0eb1-9e6b-4a4a-9d03-c47e9da26412",
+      "name": "Switch - Review Action"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/views.open",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  trigger_id: $json.trigger_id,\n  view: {\n    type: \"modal\",\n    callback_id: \"support_edit_reply\",\n    private_metadata: $json.ticket_id,\n    title: {\n      type: \"plain_text\",\n      text: \"Review Customer Ticket\"\n    },\n    submit: {\n      type: \"plain_text\",\n      text: \"Approve & Send\"\n    },\n    close: {\n      type: \"plain_text\",\n      text: \"Cancel\"\n    },\n    blocks: [\n      {\n        type: \"section\",\n        text: {\n          type: \"plain_text\",\n          text: \"Ticket: \" + $json.ticket_id\n        }\n      },\n      {\n        type: \"section\",\n        text: {\n          type: \"plain_text\",\n          text: (\n            \"Subject:\\n\" +\n            ($json.subject || \"Not available\")\n          ).slice(0, 2900)\n        }\n      },\n      {\n        type: \"section\",\n        text: {\n          type: \"plain_text\",\n          text: (\n            \"Customer message:\\n\" +\n            ($json.customer_message || \"Not available\")\n          ).slice(0, 2900)\n        }\n      },\n      {\n        type: \"divider\"\n      },\n      {\n        type: \"input\",\n        block_id: \"reply_block\",\n        label: {\n          type: \"plain_text\",\n          text: \"Final Customer Response\"\n        },\n        element: {\n          type: \"plain_text_input\",\n          action_id: \"reply_input\",\n          multiline: true,\n          min_length: 10,\n          max_length: 3000,\n          ...($json.draft_reply ? {\n            initial_value:\n              $json.draft_reply.slice(0, 3000)\n          } : {}),\n          placeholder: {\n            type: \"plain_text\",\n            text: \"Write or edit the customer response...\"\n          }\n        }\n      }\n    ]\n  }\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1296,
+        48
+      ],
+      "id": "22ab171e-5f13-4eeb-a605-7160336b012a",
+      "name": "Slack - Open Edit Modal",
+      "credentials": {
+        "slackApi": {
+          "id": "huSjU4ZpXNoCuQs5",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ticket_id",
+              "lookupValue": "={{ $json.ticket_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1296,
+        -112
+      ],
+      "id": "45176ac4-5c77-4f13-a83b-45fcf8866996",
+      "name": "Get Ticket for Review",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst decision =\n  $('Parse Slack Interaction').first().json;\n\nconst rows = $input.all().map(i => i.json);\nconst ticket = rows[0] || {};\n\nlet reason = \"\";\nlet finalReply = \"\";\n\nif (\n  rows.length !== 1 ||\n  ticket.ticket_id !== decision.ticket_id\n) {\n  reason = \"Ticket missing or duplicated\";\n} else if (ticket.status !== \"human_review\") {\n  reason = \"Ticket is not awaiting human review\";\n} else if (ticket.approval_status !== \"pending\") {\n  reason = \"Ticket has already been reviewed\";\n}\n\nswitch (decision.action) {\n  case \"approve_ticket\":\n    finalReply = String(\n      ticket.draft_reply || \"\"\n    ).trim();\n    break;\n\n  case \"submit_edited_reply\":\n    finalReply = String(\n      decision.edited_reply || \"\"\n    ).trim();\n    break;\n\n  case \"reject_ticket\":\n    break;\n\n  default:\n    reason = reason || \"Unsupported action\";\n}\n\nconst sendReply =\n  decision.action !== \"reject_ticket\";\n\nif (sendReply) {\n  if (\n    finalReply.length < 10 ||\n    finalReply === \"NEEDS_HUMAN_REVIEW\"\n  ) {\n    reason = reason || \"No valid reply available\";\n  }\n\n  if (!ticket.customer_email) {\n    reason = reason || \"Missing customer email\";\n  }\n}\n\nreturn [{\n  json: {\n    ...decision,\n    ...ticket,\n    action: decision.action,\n    reviewer_id: decision.reviewer_id,\n    reviewer_name: decision.reviewer_name,\n    slack_message_ts: String(\n      decision.slack_message_ts ||\n      ticket.slack_message_ts ||\n      \"\"\n    ),\n    final_reply: finalReply,\n    valid_decision: reason === \"\",\n    validation_reason: reason,\n    send_reply: sendReply,\n    reviewed_by: decision.reviewer_id,\n    reviewed_at: new Date().toISOString()\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -112
+      ],
+      "id": "33e930dd-9c0a-47ad-880c-0465e4f79239",
+      "name": "Validate Review Decision"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "812ed8b2-fa73-4d4d-9243-60946b3fefc5",
+              "leftValue": "={{ $json.valid_decision }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1744,
+        -112
+      ],
+      "id": "2d8393fb-e233-4f3e-858e-1408aa8f83af",
+      "name": "IF - Valid Decision?"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "\t#support-review",
+          "mode": "name"
+        },
+        "text": "= {{    \"⚠️ Review action ignored\" +   \"\\nTicket: \" + $json.ticket_id +   \"\\nReviewer: \" + $json.reviewer_name +   \"\\nReason: \" + $json.validation_reason }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1968,
+        -16
+      ],
+      "id": "5ecf72a0-54d4-4497-978d-dc472a877471",
+      "name": "Slack - Invalid Review Action",
+      "webhookId": "64ac0773-9e7e-441c-bef1-682bc668609c",
+      "credentials": {
+        "slackApi": {
+          "id": "huSjU4ZpXNoCuQs5",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id }}",
+            "approval_status": "processing",
+            "reviewed_by": "={{ $json.reviewed_by }}",
+            "reviewed_at": "={{ $json.reviewed_at }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "ticket_id"
+          ],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_message_id",
+              "displayName": "source_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "final_reply",
+              "displayName": "final_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "response_type",
+              "displayName": "response_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "escalated_at",
+              "displayName": "escalated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "responded_at",
+              "displayName": "responded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_hours",
+              "displayName": "sla_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_deadline",
+              "displayName": "sla_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_status",
+              "displayName": "sla_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_breach_alerted_at",
+              "displayName": "sla_breach_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "response_confidence",
+              "displayName": "response_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "knowledge_sufficient",
+              "displayName": "knowledge_sufficient",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "knowledge_sources",
+              "displayName": "knowledge_sources",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_reason",
+              "displayName": "review_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_by",
+              "displayName": "reviewed_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slack_message_ts",
+              "displayName": "slack_message_ts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_warning_alerted_at",
+              "displayName": "sla_warning_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1968,
+        -208
+      ],
+      "id": "2745ec5a-fee2-4426-885e-b1923da43ceb",
+      "name": "Claim Review Decision",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "295a808f-7575-414f-b244-cc3a71f67be1",
+              "leftValue": "={{ $('Validate Review Decision').first().json.send_reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2144,
+        -208
+      ],
+      "id": "b3d4192f-5cc8-4ea0-afe4-b7a0368aee29",
+      "name": "IF - Send Reply?"
+    },
+    {
+      "parameters": {
+        "sendTo": "REPLACE_WITH_AUTHORIZED_REVIEWER_EMAIL",
+        "subject": "={{ \"Re: \" + $('Validate Review Decision').first().json.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Validate Review Decision').first().json.final_reply }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2336,
+        -224
+      ],
+      "id": "957ca2cd-0712-4000-9777-b0e5b0163ab7",
+      "name": "Gmail - Human Approved Reply",
+      "webhookId": "7cdd5f29-0a16-4f9a-bbdb-2ff018c866a4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xgkawAfw0Vegw7hY",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Validate Review Decision').first().json.ticket_id }}",
+            "status": "responded",
+            "approval_status": "approved",
+            "final_reply": "={{ $('Validate Review Decision').first().json.final_reply }}",
+            "response_type": "={{ $('Validate Review Decision').first().json.action === 'submit_edited_reply' ? 'human_edited' : 'human_approved' }}",
+            "reviewed_by": "={{ $('Validate Review Decision').first().json.reviewed_by }}",
+            "reviewed_at": "={{ $('Validate Review Decision').first().json.reviewed_at }}",
+            "responded_at": "={{ $now.toISO() }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "ticket_id"
+          ],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_message_id",
+              "displayName": "source_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "final_reply",
+              "displayName": "final_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "response_type",
+              "displayName": "response_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "escalated_at",
+              "displayName": "escalated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "responded_at",
+              "displayName": "responded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_hours",
+              "displayName": "sla_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sla_deadline",
+              "displayName": "sla_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sla_status",
+              "displayName": "sla_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sla_breach_alerted_at",
+              "displayName": "sla_breach_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "response_confidence",
+              "displayName": "response_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "knowledge_sufficient",
+              "displayName": "knowledge_sufficient",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "knowledge_sources",
+              "displayName": "knowledge_sources",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "review_reason",
+              "displayName": "review_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reviewed_by",
+              "displayName": "reviewed_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slack_message_ts",
+              "displayName": "slack_message_ts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sla_warning_alerted_at",
+              "displayName": "sla_warning_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2512,
+        -224
+      ],
+      "id": "b4745247-8328-4cf1-b99a-9cf256a78f23",
+      "name": "Update Ticket - Approved",
+      "alwaysOutputData": false,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Validate Review Decision').first().json.ticket_id }}",
+            "status": "human_review",
+            "approval_status": "rejected",
+            "response_type": "manual_required",
+            "reviewed_by": "={{ $('Validate Review Decision').first().json.reviewed_by }}",
+            "reviewed_at": "={{ $('Validate Review Decision').first().json.reviewed_at }}",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "ticket_id"
+          ],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_message_id",
+              "displayName": "source_message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "final_reply",
+              "displayName": "final_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "response_type",
+              "displayName": "response_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "escalated_at",
+              "displayName": "escalated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "responded_at",
+              "displayName": "responded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_hours",
+              "displayName": "sla_hours",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_deadline",
+              "displayName": "sla_deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_status",
+              "displayName": "sla_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_breach_alerted_at",
+              "displayName": "sla_breach_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "response_confidence",
+              "displayName": "response_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "knowledge_sufficient",
+              "displayName": "knowledge_sufficient",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "knowledge_sources",
+              "displayName": "knowledge_sources",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "review_reason",
+              "displayName": "review_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_by",
+              "displayName": "reviewed_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "approval_status",
+              "displayName": "approval_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slack_message_ts",
+              "displayName": "slack_message_ts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sla_warning_alerted_at",
+              "displayName": "sla_warning_alerted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        48
+      ],
+      "id": "71f54af3-e401-441c-8053-3ee30a21b8a9",
+      "name": "Update Ticket - Rejected",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 957481602,
+          "mode": "list",
+          "cachedResultName": "Audit_Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit#gid=957481602"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "log_id": "={{ $execution.id + '-human-decision' }}",
+            "ticket_id": "={{ $('Validate Review Decision').first().json.ticket_id }}",
+            "timestamp": "={{ $now.toISO() }}",
+            "actor": "={{ $('Validate Review Decision').first().json.reviewer_id }}",
+            "previous_status": "human_review",
+            "new_status": "={{ $('Validate Review Decision').first().json.send_reply ? 'responded' : 'human_review' }}",
+            "result": "SUCCESS",
+            "action": "={{ ({   approve_ticket: 'HUMAN_APPROVED',   submit_edited_reply: 'HUMAN_EDITED',   reject_ticket: 'HUMAN_REJECTED' })[$('Validate Review Decision').first().json.action] }}",
+            "details": "={{ \"Review completed by \" + $('Validate Review Decision').first().json.reviewer_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "log_id",
+              "displayName": "log_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "actor",
+              "displayName": "actor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "previous_status",
+              "displayName": "previous_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "new_status",
+              "displayName": "new_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "result",
+              "displayName": "result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2496,
+        48
+      ],
+      "id": "fa663b17-7f00-473f-a61b-be26eedd6108",
+      "name": "Audit - Human Decision",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CPA2R4ZA8",
+          "mode": "id"
+        },
+        "ts": "={{ $('Validate Review Decision').first().json.slack_message_ts }}",
+        "messageType": "block",
+        "blocksUi": "=\n{{ JSON.stringify({\n  blocks: [\n    {\n      type: \"header\",\n      text: {\n        type: \"plain_text\",\n        text: \"Human Review Completed\"\n      }\n    },\n    {\n      type: \"section\",\n      text: {\n        type: \"plain_text\",\n        text:\n          \"Ticket: \" +\n          $('Validate Review Decision').first().json.ticket_id +\n          \"\\nDecision: \" +\n          ({\n            approve_ticket: \"Approved\",\n            submit_edited_reply: \"Edited and Approved\",\n            reject_ticket: \"Rejected - Manual Handling Required\"\n          })[$('Validate Review Decision').first().json.action] +\n          \"\\nReviewed by: \" +\n          $('Validate Review Decision').first().json.reviewer_name +\n          \"\\nCustomer reply: \" +\n          ($('Validate Review Decision').first().json.send_reply\n            ? \"Sent in test mode\"\n            : \"Not sent\")\n      }\n    }\n  ]\n}) }}\n",
+        "text": "={{ \"Review completed for \" + $('Validate Review Decision').first().json.ticket_id }}",
+        "updateFields": {},
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2704,
+        48
+      ],
+      "id": "cfcd64c1-0aff-40d7-b4ff-fed51f4d11c2",
+      "name": "Slack - Update Review Message",
+      "webhookId": "e47bb200-5684-403d-9116-9160daadc3a3",
+      "credentials": {
+        "slackApi": {
+          "id": "huSjU4ZpXNoCuQs5",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Slack Interaction Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify Slack Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Slack Signature": {
+      "main": [
+        [
+          {
+            "node": "IF - Authorized Interaction?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Authorized Interaction?": {
+      "main": [
+        [
+          {
+            "node": "Return Authorized",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Unauthorized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Authorized": {
+      "main": [
+        [
+          {
+            "node": "Parse Slack Interaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Slack Interaction": {
+      "main": [
+        [
+          {
+            "node": "Switch - Review Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Review Action": {
+      "main": [
+        [
+          {
+            "node": "Get Ticket for Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack - Open Edit Modal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Ticket for Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Ticket for Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Ticket for Review": {
+      "main": [
+        [
+          {
+            "node": "Validate Review Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Review Decision": {
+      "main": [
+        [
+          {
+            "node": "IF - Valid Decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Valid Decision?": {
+      "main": [
+        [
+          {
+            "node": "Claim Review Decision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack - Invalid Review Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Review Decision": {
+      "main": [
+        [
+          {
+            "node": "IF - Send Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Send Reply?": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Human Approved Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Ticket - Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Human Approved Reply": {
+      "main": [
+        [
+          {
+            "node": "Update Ticket - Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Ticket - Approved": {
+      "main": [
+        [
+          {
+            "node": "Audit - Human Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Ticket - Rejected": {
+      "main": [
+        [
+          {
+            "node": "Audit - Human Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit - Human Decision": {
+      "main": [
+        [
+          {
+            "node": "Slack - Update Review Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "67d70ac1-c706-4101-8f9d-e36eda13200a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "287b51101bd45bfc893744611344cdc9fd6a4fd54a46780d211935bcba97970c"
+  },
+  "nodeGroups": [],
+  "id": "1PyKh5fKICzNVqHV",
+  "tags": []
+}

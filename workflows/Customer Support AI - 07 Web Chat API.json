@@ -1,0 +1,428 @@
+{
+  "name": "Customer Support AI - 07 Web Chat API",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-chat-submit",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Chat Submit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "id": "1a099dbd-aca1-42f8-8fdd-5481c0a8ec5c",
+      "position": [
+        -672,
+        -256
+      ],
+      "webhookId": "580b57a7-7ace-4608-a7d4-e82f0e81f4b9",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o1YtLGuG6v6A0Ixr",
+          "name": "Customer Support - Chat API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const x=$json.body||{};const session=String(x.session_id||''),id=String(x.message_id||''),msg=String(x.message||'').trim();const valid=/^[a-zA-Z0-9_-]{24,128}$/.test(session)&&/^[a-zA-Z0-9_-]{16,128}$/.test(id)&&msg.length>0&&msg.length<=8000;return [{json:{valid,session_id:session,source_message_id:'chat-'+session+'-'+id,channel:'webchat',customer_name:'Chat customer',customer_email:'',subject:'Web chat',message:msg}}];"
+      },
+      "name": "Validate Chat Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e214c0fd-edd1-41b0-951e-7eac6c1b26a3",
+      "position": [
+        -432,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "897bc2ab-da8a-4a14-942e-d1799869db36",
+              "leftValue": "={{ $json.valid === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Valid Chat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "id": "58382cdc-eaa9-4965-b10e-df7e86f41009",
+      "position": [
+        -192,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Call Core",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5b4747d-c623-4678-9eda-92770778eb62",
+      "position": [
+        48,
+        -256
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "w4TXDrOwIjCS0Y4p",
+          "name": "Customer Support - Core API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({ticket_id:$json.ticket_id,status:$json.status,route:$json.route,reply:$json.reply||null}) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "name": "Chat Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "id": "b3d3ca9a-8ecd-4133-9a7b-8f2a58e4f74e",
+      "position": [
+        288,
+        -256
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({error:\"Invalid session, message ID or message\"}) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "name": "Invalid Chat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "id": "f3f96777-1c3e-4dc8-afdd-f4533872e079",
+      "position": [
+        48,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-chat-poll",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Chat Poll",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "id": "49e5e998-9d11-4d6e-a526-79f0383f2b9f",
+      "position": [
+        -672,
+        176
+      ],
+      "webhookId": "d9c93100-2523-4235-9b08-d0155eaf9c48",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o1YtLGuG6v6A0Ixr",
+          "name": "Customer Support - Chat API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s=String($json.body?.session_id||'');return [{json:{session_id:s,valid:/^[a-zA-Z0-9_-]{24,128}$/.test(s)}}];"
+      },
+      "name": "Validate Poll",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "fa6e0e9a-2f42-4d3d-b5c9-915b04b032c4",
+      "position": [
+        -432,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "334fad5d-1fd6-4082-aa10-e40145816447",
+              "leftValue": "={{ $json.valid === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Valid Session?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "id": "6aa7cc70-32c8-4fbc-89b1-5f1886521f0a",
+      "position": [
+        -192,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM",
+          "mode": "list",
+          "cachedResultName": "Customer Support AI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-ZiKdQMMjUInFH2MuqERxwpAnECIrkw3F_ux9B8LYwM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "session_id",
+              "lookupValue": "={{ $json.session_id }}"
+            },
+            {
+              "lookupColumn": "channel",
+              "lookupValue": "webchat"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        176
+      ],
+      "id": "02d60914-a683-45d3-84f8-0e802f0a4a47",
+      "name": "Find Session Tickets",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8bqkqCSf7iDWPT9M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const s=$('Validate Poll').first().json.session_id;return [{json:{messages:$input.all().map(x=>x.json).filter(x=>x.session_id===s&&x.channel==='webchat'&&x.ticket_id).map(x=>({ticket_id:x.ticket_id,status:x.status,message:x.message,reply:x.status==='responded'?x.final_reply:null,created_at:x.created_at})).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))}}];"
+      },
+      "name": "Return Session Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "21eb402c-f02b-4c59-a287-ba97731fba88",
+      "position": [
+        224,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "name": "Poll Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "id": "5198ad78-2d98-4055-b2c9-f68625ab0de8",
+      "position": [
+        464,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ ({error:\"Invalid session\"}) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "name": "Invalid Session",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "id": "b1764708-4185-4aec-a71f-4032f8146c2c",
+      "position": [
+        48,
+        352
+      ]
+    }
+  ],
+  "connections": {
+    "Chat Submit": {
+      "main": [
+        [
+          {
+            "node": "Validate Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Chat Input": {
+      "main": [
+        [
+          {
+            "node": "Valid Chat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Core": {
+      "main": [
+        [
+          {
+            "node": "Chat Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Poll": {
+      "main": [
+        [
+          {
+            "node": "Validate Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Poll": {
+      "main": [
+        [
+          {
+            "node": "Valid Session?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Session Tickets": {
+      "main": [
+        [
+          {
+            "node": "Return Session Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Session Messages": {
+      "main": [
+        [
+          {
+            "node": "Poll Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Chat?": {
+      "main": [
+        [
+          {
+            "node": "Call Core",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Session?": {
+      "main": [
+        [
+          {
+            "node": "Find Session Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4fb03720-cdb7-493f-b3c6-6245c5ad5cda",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "287b51101bd45bfc893744611344cdc9fd6a4fd54a46780d211935bcba97970c"
+  },
+  "nodeGroups": [],
+  "id": "mEn7G7ibazUwdPbr",
+  "tags": []
+}

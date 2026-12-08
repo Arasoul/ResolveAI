@@ -1,0 +1,203 @@
+{
+  "name": "Customer Support AI - 06 Automatic Gmail Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "in:inbox label:support-intake is:unread -from:me",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "id": "1cefd92f-cf96-4579-abce-6c1b5fa0c4da",
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xgkawAfw0Vegw7hY",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "de6cca5d-c581-49aa-8e35-3f696abf8876",
+      "name": "Get Full Email",
+      "webhookId": "7be17daf-9f0c-4cc1-a90c-df5aa0fb575a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xgkawAfw0Vegw7hY",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().flatMap((it,i)=>{const m=it.json;const h=m.headers||{};const hv=k=>{const v=Array.isArray(h)?h.find(x=>String(x.name).toLowerCase()===k)?.value:h[k]??h[k[0].toUpperCase()+k.slice(1)];return String(v??'').replace(new RegExp('^'+k+':\\\\s*','i'),'').trim()};const from=m.from?.value?.[0];const raw=from?.address||hv('from')||String(m.From||'');const email=(raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i)||[])[0];const auto=hv('auto-submitted');if(!email||/mailer-daemon|postmaster|no-?reply/i.test(email)||(auto&&auto.toLowerCase()!=='no')||hv('list-id')||hv('precedence').match(/bulk|list|junk/i))return [];const message=String(m.text||m.textPlain||m.html?.replace(/<[^>]+>/g,' ')||'').trim();if(!m.id||!message)throw new Error('Missing full email text or ID; inspect Gmail Get output');return [{json:{source_message_id:String(m.id),thread_id:String(m.threadId||''),channel:'email',customer_email:email,customer_name:from?.name||'Customer',subject:String(m.subject||hv('subject')||'Support request'),message:message.slice(0,16000),received_at:Number.isFinite(Number(m.internalDate))&&Number(m.internalDate)>0?new Date(Number(m.internalDate)).toISOString():new Date().toISOString()},pairedItem:{item:i}}]});"
+      },
+      "name": "Normalize Gmail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a163c36d-f23d-4b82-911e-e126e61d4e26",
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://boney-mystified-unworthy.ngrok-free.dev/webhook/customer-support-ticket",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Call Core Intake",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "f687671a-892a-4f2a-acdf-a8a8c6435e61",
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "w4TXDrOwIjCS0Y4p",
+          "name": "Customer Support - Core API Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((it,i)=>{const x=it.json;if(!x.ticket_id||!['responded','human_review'].includes(String(x.status)))throw new Error('Core did not confirm completed intake; do not mark email read');return {json:{id:$('Normalize Gmail').itemMatching(i).json.source_message_id},pairedItem:{item:i}}});"
+      },
+      "name": "Confirm Intake",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "db46d836-bbfb-4185-91a5-bad9e278b2cb",
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "d237faee-c71f-46ff-8423-2e183095b73e",
+      "name": "Mark Email Read",
+      "webhookId": "7be17daf-9f0c-4cc1-a90c-df5aa0fb575a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xgkawAfw0Vegw7hY",
+          "name": "Gmail account 2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Full Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Full Email": {
+      "main": [
+        [
+          {
+            "node": "Normalize Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Gmail": {
+      "main": [
+        [
+          {
+            "node": "Call Core Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Core Intake": {
+      "main": [
+        [
+          {
+            "node": "Confirm Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Intake": {
+      "main": [
+        [
+          {
+            "node": "Mark Email Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fc403006-82b3-4267-90e5-abdf648b799d",
+  "meta": {
+    "instanceId": "287b51101bd45bfc893744611344cdc9fd6a4fd54a46780d211935bcba97970c"
+  },
+  "nodeGroups": [],
+  "id": "kh4gDOX5Au1MQ9lG",
+  "tags": []
+}

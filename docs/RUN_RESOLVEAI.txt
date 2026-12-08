@@ -1,0 +1,71 @@
+RESOLVEAI - WINDOWS CMD STARTUP GUIDE
+
+Open Command Prompt in the cloned ResolveAI repository root. The batch files navigate to frontend
+automatically. Install Node.js LTS before first use.
+
+A. NORMAL STARTUP
+
+    START_RESOLVEAI.bat
+
+Starts the existing production build without reinstalling dependencies or rebuilding. Keep the
+window open; press Ctrl+C to stop the server. If no production build exists, use BUILD_AND_START.bat.
+
+B. FIRST-TIME INSTALLATION
+
+    INSTALL_DEPENDENCIES.bat
+
+Installs from frontend\package-lock.json and creates frontend\.env.local from the root .env.example
+if it does not exist. Add live credentials locally only; never commit frontend\.env.local.
+
+C. DEVELOPMENT MODE
+
+    START_DEVELOPMENT.bat
+
+D. PRODUCTION MODE
+
+    BUILD_AND_START.bat
+
+Builds and launches production only if npm run build succeeds.
+
+E. LIVE N8N MODE
+
+1. Open frontend\.env.local in a text editor.
+2. Set DATA_MODE=live, the HTTPS N8N_BASE_URL, N8N_CHAT_API_KEY, N8N_CORE_API_KEY, and
+   N8N_TICKET_INTAKE_URL. Use separate Chat and Core keys. Never use NEXT_PUBLIC_ variables.
+3. Save, stop any old server with Ctrl+C, and run:
+
+    START_LIVE_MODE.bat
+
+The local template is mock mode by default; the live launcher explicitly selects live mode. Restart
+the app after environment changes. No credentials are displayed by the startup scripts.
+
+F. MOCK / DEMO MODE
+
+    START_DEMO_MODE.bat
+
+Uses demonstration data and does not call n8n. The UI identifies demo mode.
+
+G. TROUBLESHOOTING
+
+Port 3000 already in use:
+
+    netstat -ano | findstr :3000
+
+Identify the PID in the final column, then stop only that PID:
+
+    taskkill /PID <PID_NUMBER> /F
+
+Stop the server normally by pressing Ctrl+C in its CMD window. Restart by running the desired
+START_*.bat file again.
+
+Missing dependencies: run INSTALL_DEPENDENCIES.bat and check Node.js/npm are on PATH.
+
+Environment variable changes: edit frontend\.env.local, stop the old server, and launch the
+appropriate batch file again.
+
+ngrok offline: use START_DEMO_MODE.bat for a demonstration. Live errors do not silently fall back
+to mock data. Restore ngrok and published n8n webhooks before using live mode.
+
+n8n webhook/authentication failures: verify the published webhook URL, ngrok status, and separate
+Chat/Core keys. Chat uses X-Support-API-Key; ticket intake uses X-Core-API-Key. Never paste secrets
+into source code, screenshots, logs, or public environment variables.
